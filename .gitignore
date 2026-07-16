@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+eco_sirdaryo.db
+.gemini/
+.agents/
+.vscode/
+venv/
+.env
