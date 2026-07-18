@@ -1,42 +1,39 @@
 import io
 import logging
-from PIL import Image
+import base64
 import config
 
 logger = logging.getLogger(__name__)
 
-# Try to import google-generativeai. If not available, we will gracefully handle it.
+# Try to import groq. If not available, we will gracefully handle it.
 try:
-    import google.generativeai as genai
-    HAS_GEMINI = True
+    from groq import Groq
+    HAS_GROQ = True
 except ImportError:
-    HAS_GEMINI = False
+    HAS_GROQ = False
 
 def classify_trash_image(image_bytes):
     """
-    Analyzes image bytes and returns a dictionary:
+    Analyzes image bytes using Groq Vision API and returns a dictionary:
     {
         "success": True/False,
         "type": "shisha" | "qogoz" | "plastik" | "konserva" | "other",
-        "confidence": float,
         "explanation": str
     }
     """
-    if not HAS_GEMINI or not config.GEMINI_API_KEY or config.GEMINI_API_KEY == "YOUR_GEMINI_API_KEY" or config.GEMINI_API_KEY == "":
-        logger.info("Gemini API not configured or library missing. Falling back to manual selection.")
+    if not HAS_GROQ or not config.GROQ_API_KEY or config.GROQ_API_KEY == "":
+        logger.info("Groq API not configured or library missing. Falling back to manual selection.")
         return {
             "success": False,
             "error_type": "no_api_key",
-            "explanation": "Gemini AI yoqilmagan. Iltimos, chiqindi turini tanlang:"
+            "explanation": "Groq AI yoqilmagan. Iltimos, chiqindi turini tanlang:"
         }
         
     try:
-        genai.configure(api_key=config.GEMINI_API_KEY)
+        client = Groq(api_key=config.GROQ_API_KEY)
         
-        # We use gemini-1.5-flash or gemini-2.5-flash. gemini-1.5-flash is stable and widely available.
-        model = genai.GenerativeModel('gemini-1.5-flash')
-        
-        image = Image.open(io.BytesIO(image_bytes))
+        # Base64 encode the image
+        base64_image = base64.b64encode(image_bytes).decode('utf-8')
         
         prompt = (
             "Siz Eco Sirdaryo botining aqlli AI yordamchisiz. Rasmda qanday turdagi chiqindi borligini aniqlang.\n"
@@ -53,15 +50,26 @@ def classify_trash_image(image_bytes):
             "}"
         )
         
-        response = model.generate_content([prompt, image])
-        text = response.text.strip()
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{base64_image}",
+                            },
+                        },
+                    ],
+                }
+            ],
+            model=config.GROQ_MODEL,
+            response_format={"type": "json_object"},
+        )
         
-        # Clean markdown code block wraps if present
-        if text.startswith("```json"):
-            text = text[7:]
-        if text.endswith("```"):
-            text = text[:-3]
-        text = text.strip()
+        text = chat_completion.choices[0].message.content.strip()
         
         import json
         result = json.loads(text)
@@ -78,9 +86,9 @@ def classify_trash_image(image_bytes):
         }
         
     except Exception as e:
-        logger.error(f"Error classifying image: {e}")
+        logger.error(f"Error classifying image with Groq: {e}")
         return {
             "success": False,
             "error_type": "api_error",
-            "explanation": f"AI tahlilida xatolik yuz berdi: {str(e)}"
+            "explanation": f"Groq AI tahlilida xatolik yuz berdi: {str(e)}"
         }

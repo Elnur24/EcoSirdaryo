@@ -3,9 +3,10 @@ import os
 # Telegram Bot Token (obtain from @BotFather)
 BOT_TOKEN = os.getenv("BOT_TOKEN", "8743417969:AAFNYzzpB9pLXqN67ulyADsXBD269SO_KmY")
 
-# Gemini API Key (obtain from Google AI Studio for image analysis)
+# Groq API Key (obtain from Groq Console for image analysis)
 # If left empty, the bot will use a interactive simulator/manual selection fallback
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.2-11b-vision-preview")
 
 # Admin Telegram Chat IDs
 ADMIN_IDS = [
